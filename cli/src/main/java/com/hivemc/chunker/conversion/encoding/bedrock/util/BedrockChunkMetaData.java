@@ -20,6 +20,7 @@ import java.nio.ByteOrder;
 public final class BedrockChunkMetaData {
     private static final BedrockChunkMetaData V1_26_50 = new BedrockChunkMetaData(4);
     private static final BedrockChunkMetaData V1_26_60 = new BedrockChunkMetaData(6);
+    private static final BedrockChunkMetaData V1_26_70 = new BedrockChunkMetaData(8);
 
     private final CompoundTag entry = new CompoundTag(4);
     private final long hash;
@@ -50,6 +51,7 @@ public final class BedrockChunkMetaData {
      */
     @Nullable
     public static BedrockChunkMetaData getMetaForVersion(Version version) {
+        if (version.isGreaterThanOrEqual(1, 26, 70)) return V1_26_70;
         if (version.isGreaterThanOrEqual(1, 26, 60)) return V1_26_60;
         if (version.isGreaterThanOrEqual(1, 26, 50)) return V1_26_50;
         return null;

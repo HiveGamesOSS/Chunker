@@ -17,4 +17,9 @@ public class ColumnWriter extends com.hivemc.chunker.conversion.encoding.bedrock
     public BedrockChunkWriter createChunkWriter(ChunkerColumn column) {
         return new ChunkWriter(converter, resolvers, database, dimension, column);
     }
+
+    @Override
+    protected byte getBlendingVersion() {
+        return 12;
+    }
 }

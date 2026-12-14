@@ -36,7 +36,7 @@ dependencies {
 }
 
 group = "com.hivemc.chunker"
-version = "1.22.0"
+version = "1.22.1"
 description = "chunker"
 base.archivesName = "chunker-cli"
 

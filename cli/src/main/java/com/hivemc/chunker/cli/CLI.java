@@ -371,6 +371,7 @@ public class CLI implements Runnable {
             Optional<? extends LevelReader> reader = EncodingType.findReader(inputDirectory, worldConverter);
             if (reader.isEmpty()) {
                 System.err.println("Failed to find suitable reader for the world.");
+                System.exit(1);
                 return;
             }
 
@@ -384,6 +385,7 @@ public class CLI implements Runnable {
 
             if (writer.isEmpty()) {
                 System.err.println("Failed to find suitable writer for the world.");
+                System.exit(1);
                 return;
             }
             
@@ -399,7 +401,7 @@ public class CLI implements Runnable {
             if (worldConverter.shouldAllowNBTCopying()) {
                 if (reader.get().getEncodingType() != writer.get().getEncodingType()) {
                     System.err.println("Original NBT is not available for this conversion due to differing formats. Please disable it to continue.");
-                    System.exit(0);
+                    System.exit(1);
                 } else {
                     System.out.println("Original NBT will be copied for this world, if you experience issues consider turning this option off as incompatible NBT may be written.");
                 }

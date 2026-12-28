@@ -7,6 +7,7 @@ import com.hivemc.chunker.conversion.encoding.base.resolver.entity.EntityResolve
 import com.hivemc.chunker.conversion.encoding.bedrock.BedrockDataVersion;
 import com.hivemc.chunker.conversion.encoding.bedrock.base.resolver.biome.BedrockBiomeIDResolver;
 import com.hivemc.chunker.conversion.encoding.bedrock.base.resolver.identifier.BedrockBlockCompoundTag;
+import com.hivemc.chunker.conversion.encoding.bedrock.base.resolver.identifier.legacy.BedrockNumericBlockResolver;
 import com.hivemc.chunker.conversion.handlers.pretransform.manager.PreTransformManager;
 import com.hivemc.chunker.conversion.intermediate.column.biome.ChunkerBiome;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.ChunkerBlockIdentifier;
@@ -82,6 +83,8 @@ public class BedrockResolversBuilder {
         Resolver<BedrockBlockCompoundTag, ChunkerBlockIdentifier> nbtChunkerBlockIdentifierResolver = nbtBlockIdentifierResolver.then(blockIdentifierResolver);
         BedrockDataVersion dataVersion = BedrockDataVersion.getNearestVersion(version);
 
+        BedrockNumericBlockResolver numericBlockResolver = new BedrockNumericBlockResolver(converter);
+
         return new BedrockResolvers() {
             private final Resolver<CompoundTag, ChunkerItemStack> itemStackResolver = itemStackResolverConstructor.apply(this);
             private final BlockEntityResolver<BedrockResolvers, CompoundTag> blockEntityResolver = blockEntityResolverConstructor.apply(this);
@@ -96,6 +99,11 @@ public class BedrockResolversBuilder {
                     // Return air
                     return ChunkerBlockIdentifier.AIR;
                 });
+            }
+
+            @Override
+            public ChunkerBlockIdentifier readNumericBlock(int id, int data) {
+                return numericBlockResolver.to(id, data);
             }
 
             @Override

@@ -14,6 +14,7 @@ import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.type.b
 import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.type.block.ChunkerVanillaBlockType;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.type.block.states.vanilla.VanillaBlockStates;
 import com.hivemc.chunker.nbt.tags.collection.CompoundTag;
+import com.hivemc.chunker.nbt.tags.primitive.ShortTag;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
@@ -76,6 +77,9 @@ public class BedrockFlowerPotBlockEntityHandler extends BlockEntityHandler<Bedro
         CompoundTag plantTag = input.getCompound("PlantBlock");
         if (plantTag != null) {
             value.setPlant(resolvers.readBlock(new BedrockBlockCompoundTag(plantTag, false)));
+        } else if (input.get("item") instanceof ShortTag item && item.getValue() != 0) {
+            // Early versions used the numeric block ID
+            value.setPlant(resolvers.readNumericBlock(item.getValue(), input.getInt("mData", 0)));
         }
     }
 

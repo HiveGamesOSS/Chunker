@@ -9,7 +9,10 @@ import com.hivemc.chunker.conversion.encoding.java.base.resolver.entity.handlers
 import com.hivemc.chunker.conversion.encoding.java.base.resolver.entity.handlers.JavaHangingEntityHandler;
 import com.hivemc.chunker.conversion.encoding.java.base.resolver.entity.handlers.JavaItemFrameEntityHandler;
 import com.hivemc.chunker.conversion.encoding.java.base.resolver.entity.handlers.JavaPaintingEntityHandler;
+import com.hivemc.chunker.conversion.encoding.java.base.resolver.entity.handlers.JavaVanillaEntityHandler;
+import com.hivemc.chunker.conversion.intermediate.column.entity.Entity;
 import com.hivemc.chunker.conversion.intermediate.column.entity.GlowItemFrameEntity;
+import com.hivemc.chunker.conversion.intermediate.column.entity.VanillaEntity;
 import com.hivemc.chunker.conversion.intermediate.column.entity.type.ChunkerEntityType;
 import com.hivemc.chunker.conversion.intermediate.column.entity.type.ChunkerVanillaEntityType;
 import com.hivemc.chunker.nbt.tags.collection.CompoundTag;
@@ -35,6 +38,7 @@ public class JavaEntityResolver extends EntityResolver<JavaResolvers, CompoundTa
         // Handlers which write/read abstract types which others use
         register(new JavaEntityHandler());
         register(new JavaHangingEntityHandler());
+        register(new JavaVanillaEntityHandler());
 
         // Entities
         register(new JavaPaintingEntityHandler());
@@ -60,5 +64,23 @@ public class JavaEntityResolver extends EntityResolver<JavaResolvers, CompoundTa
     @Override
     public Optional<ChunkerEntityType> getKey(CompoundTag input) {
         return input.getOptionalValue("id", String.class).flatMap(resolvers.entityTypeResolver()::to);
+    }
+
+    @Override
+    public Optional<CompoundTag> from(Entity input) {
+        if (!(input instanceof VanillaEntity entity)) return super.from(input);
+
+        // The type varies by instance rather than being linked to the class
+        ChunkerVanillaEntityType type = (ChunkerVanillaEntityType) entity.getEntityType();
+        CompoundTag output = constructDataType(JavaVanillaEntityHandler.getWrittenType(resolvers, type));
+        if (output == null) return Optional.empty(); // Not present in this version
+
+        // Don't write dropped items if the item doesn't exist
+        if (type == ChunkerVanillaEntityType.ITEM && entity.getItem() == null) return Optional.empty();
+        if (type == ChunkerVanillaEntityType.FALLING_BLOCK && (entity.getBlock() == null || entity.getBlock().isAir())) return Optional.empty();
+
+        getFromClassTypeHandler(Entity.class).orElseThrow().write(resolvers, output, entity);
+        getFromClassTypeHandler(VanillaEntity.class).orElseThrow().write(resolvers, output, entity);
+        return Optional.of(output);
     }
 }

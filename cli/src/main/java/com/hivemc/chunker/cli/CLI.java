@@ -25,6 +25,7 @@ import java.io.File;
 import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -130,6 +131,12 @@ public class CLI implements Runnable {
             description = "Whether original NBT should be kept and written to the output world (only works if the output is the same as the input)."
     )
     private boolean keepOriginalNBT;
+
+    @CommandLine.Option(
+            names = {"--playerUUID", "-u"},
+            description = "The Java Edition UUID to use for a Bedrock player as <Bedrock UniqueID>=<UUID>, this allows tamed entities to keep their owner and players to keep their inventory. This can be used multiple times, the player who created the world is usually -4294967295."
+    )
+    private Map<Long, UUID> playerUUIDs = new HashMap<>();
 
     /**
      * Main entry point for the CLI
@@ -366,6 +373,9 @@ public class CLI implements Runnable {
 
             // Check for the original NBT option
             worldConverter.setAllowNBTCopying(keepOriginalNBT);
+
+            // Use the UUIDs for entity ownership
+            worldConverter.setPlayerUUIDs(playerUUIDs);
 
             // Create the reader (note: converter settings cannot be set after this point)
             Optional<? extends LevelReader> reader = EncodingType.findReader(inputDirectory, worldConverter);

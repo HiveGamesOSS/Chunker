@@ -39,10 +39,44 @@ Supported Formats:
 **Microsoft Creator Docs:**
 https://learn.microsoft.com/en-us/minecraft/creator/documents/chunkeroverview?view=minecraft-bedrock-stable
 
+Improvements in this fork
+--------
+
+ChunkerBetter is a fork of [Chunker](https://github.com/HiveGamesOSS/Chunker) which carries more of a Bedrock world over
+to Java. These improvements aren't in the official Chunker releases, so you will need to use this fork.
+
+**Entities (Bedrock to Java 1.13 and above)**
+
+- Mobs, villagers, armor stands, boats, minecarts, dropped items, experience orbs, end crystals and falling blocks are
+  converted, along with details such as variants, names, health, equipment, inventories and villager trades.
+- Tamed entities keep their owner, use `--playerUUID` to link Bedrock players to their Java accounts.
+- Leashes are kept, including those tied to fences and those on boats.
+- Entities saved by early versions of Bedrock, which used numbers rather than names, are converted.
+- Tamed ocelots from before cats were added become tamed cats, as Java doesn't have tamed ocelots.
+- Entities listed more than once are only converted once, and different entities sharing an ID are all kept.
+- Wither skulls hanging in the air stay there. Java destroys any which are over 30 blocks above the build limit, so
+  those are moved down to the highest point which is safe.
+
+**Early versions of Bedrock**
+
+- Terrain and biomes saved before Bedrock 1.2.13 are converted, these areas used to be empty in the output. They can still
+  be present in worlds which are used with newer versions, as chunks are only updated when they are visited.
+- Items saved with a number rather than a name are converted, including their variant, damage and enchantments.
+
+**Players (Bedrock to Java)**
+
+- Every player is converted rather than only the owner of the world.
+- Ender chests, experience, health and hunger are converted as well as the inventory, armor and off-hand.
+
+**Fixes**
+
+- The top and bottom halves of double chests are no longer swapped when converting from Bedrock.
+- Torches stored as wall torches are no longer lost from inventories when converting to Java.
+
 App Usage
 --------
 
-You can find pre-built copies of Chunker in the [releases section](https://github.com/HiveGamesOSS/Chunker/releases).
+Any pre-built copies of this fork will be in the [releases section](https://github.com/Bowswa/ChunkerBetter/releases).
 Otherwise, see the building section on how to build Chunker yourself.
 
 Download the appropriate version of the application depending on your operating system and then you will be able to run
@@ -60,7 +94,7 @@ CLI Usage
 
 - Java 17 or higher
 
-You can find pre-built copies of Chunker in the [releases section](https://github.com/HiveGamesOSS/Chunker/releases).
+Any pre-built copies of this fork will be in the [releases section](https://github.com/Bowswa/ChunkerBetter/releases).
 Otherwise, see the building section on how to build Chunker yourself.
 
 Chunker can be run as a command-line application or as a UI, to use Chunker as a command line application run it as so:
@@ -86,6 +120,11 @@ Additionally, the following parameters are supported:
 - `-k` / `--keepOriginalNBT` - indicates that NBT should be copied from the input to output where processed by Chunker,
   this is only supported where the output format is the same as the input and for optimal results you will want to copy
   the input world to the output folder prior to conversion.
+- `-u` / `--playerUUID` - the Java Edition UUID to use for a Bedrock player, in the format `<Bedrock UniqueID>=<UUID>`.
+  This allows tamed entities to keep their owner and players to keep their inventory, it can be used multiple times. The
+  player who created the Bedrock world is usually `-4294967295`. When converting to Java, players without a UUID are saved
+  in the player data folder with a placeholder name, which can be renamed to their UUID later.
+  This is currently only available from the command line.
 
 You can export settings for your world by using the web interface on `https://chunker.app` through the Advanced
 Settings -> Converter Settings tab, the CLI also supports preloading settings from the input directory.
@@ -107,7 +146,7 @@ is a pure java application which can be used for conversion / integrating conver
 
 **Steps**
 
-1. Clone this repository via `git clone git://github.com/HiveGamesOSS/Chunker.git`.
+1. Clone this repository via `git clone https://github.com/Bowswa/ChunkerBetter.git`.
 2. Build the project via `./gradlew build`.
 3. Obtain the binary from `build/libs/` (either as a CLI jar, native CLI executable or with the electron frontend).
 
@@ -128,7 +167,10 @@ Currently unsupported features
 --------
 The following features do not convert (or have limited conversion) when using Chunker:
 
-- Entities (excluding paintings / item frames).
+- Entities are only converted from Bedrock to Java 1.13 and above (excluding paintings / item frames, which convert both
+  ways). Arrows, tridents and other projectiles (excluding wither skulls), armor stand poses and mobs riding each other are
+  not converted.
+- Player respawn points.
 - Structure data (e.g. Villages / Strongholds).
 
 License and Legal

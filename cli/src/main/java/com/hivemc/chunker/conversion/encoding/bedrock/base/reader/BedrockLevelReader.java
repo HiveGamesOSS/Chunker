@@ -198,13 +198,13 @@ public class BedrockLevelReader implements LevelReader, BedrockReaderWriter {
     protected Task<WorldConversionHandler> collectLevelData(LevelConversionHandler levelConversionHandler) {
         ChunkerLevel output = new ChunkerLevel();
         ProgressiveTask<Void> parseLevelSettings = Task.asyncConsume("Parsing Level Settings", TaskWeight.NORMAL, this::parseLevelSettings, output);
-        ProgressiveTask<Void> parseLocalPlayer = Task.asyncConsume("Parsing Local Player", TaskWeight.NORMAL, this::parseLocalPlayer, output);
+        ProgressiveTask<Void> parsePlayers = Task.asyncConsume("Parsing Players", TaskWeight.NORMAL, this::parsePlayers, output);
         ProgressiveTask<Void> parseMaps = Task.asyncConsume("Parsing Saved Maps", TaskWeight.NORMAL, this::parseMaps, output);
         ProgressiveTask<Void> parsePortals = Task.asyncConsume("Parsing Portals", TaskWeight.NORMAL, this::parsePortals, output);
         ProgressiveTask<Void> parseCustomBiomes = Task.asyncConsume("Parsing Biome List", TaskWeight.NORMAL, this::parseBiomeList, output);
 
         // When those tasks are done we can convert the level
-        return Task.join(parseLevelSettings, parseLocalPlayer, parseMaps, parsePortals, parseCustomBiomes)
+        return Task.join(parseLevelSettings, parsePlayers, parseMaps, parsePortals, parseCustomBiomes)
                 .thenUnwrap("Converting Level", TaskWeight.LOW, levelConversionHandler::convertLevel, output);
     }
 
@@ -347,13 +347,45 @@ public class BedrockLevelReader implements LevelReader, BedrockReaderWriter {
     }
 
     /**
-     * Parse the local player data.
+     * Parse the data of every player.
      *
      * @param output the output to set the player data.
      */
-    protected void parseLocalPlayer(ChunkerLevel output) {
-        byte[] bytes = database.get(LevelDBKey.LOCAL_PLAYER);
-        if (bytes == null) return; // No local player
+    protected void parsePlayers(ChunkerLevel output) {
+        // The local player is the player who owns the world
+        Set<Long> uniqueIds = new HashSet<>();
+        byte[] localPlayer = database.get(LevelDBKey.LOCAL_PLAYER);
+        if (localPlayer != null) {
+            output.setPlayer(parsePlayer(localPlayer));
+            if (output.getPlayer() != null && output.getPlayer().getUniqueId() != null) {
+                uniqueIds.add(output.getPlayer().getUniqueId());
+            }
+        }
+
+        // Players who have joined the world, this can include an older copy of the local player
+        try (DBIterator iterator = database.iterator()) {
+            for (iterator.seek(LevelDBKey.PLAYER_SERVER_PREFIX); iterator.hasNext(); ) {
+                Map.Entry<byte[], byte[]> entry = iterator.next();
+                if (!LevelDBKey.startsWith(entry.getKey(), LevelDBKey.PLAYER_SERVER_PREFIX)) break;
+
+                ChunkerLevelPlayer player = parsePlayer(entry.getValue());
+                if (player != null && player.getUniqueId() != null && uniqueIds.add(player.getUniqueId())) {
+                    output.getOtherPlayers().add(player);
+                }
+            }
+        } catch (Exception e) {
+            converter.logNonFatalException(e);
+        }
+    }
+
+    /**
+     * Parse the data of a player.
+     *
+     * @param bytes the NBT of the player.
+     * @return the player or null if it failed to be read.
+     */
+    @Nullable
+    protected ChunkerLevelPlayer parsePlayer(byte[] bytes) {
         try {
             // Parse the NBT
             CompoundTag player = Objects.requireNonNull(Tag.readBedrockNBT(bytes));
@@ -416,7 +448,7 @@ public class BedrockLevelReader implements LevelReader, BedrockReaderWriter {
                 }
             }
             DimensionRegistry dimensionRegistry = converter.getDimensionRegistry();
-            output.setPlayer(new ChunkerLevelPlayer(
+            ChunkerLevelPlayer result = new ChunkerLevelPlayer(
                     dimensionRegistry.fromBedrockNBT(player.get("DimensionId"), Dimension.OVERWORLD),
                     positions.get(0),
                     positions.get(1) - PLAYER_HEIGHT, // Offset in Bedrock
@@ -428,9 +460,42 @@ public class BedrockLevelReader implements LevelReader, BedrockReaderWriter {
                     rotation.get(1),
                     inventory,
                     player.getInt("PlayerGameMode", 0)
-            ));
+            );
+            if (player.contains("UniqueID")) result.setUniqueId(player.getLong("UniqueID"));
+
+            // Parse the ender chest
+            ListTag<CompoundTag, Map<String, Tag<?>>> enderChest = player.getList("EnderChestInventory", CompoundTag.class, null);
+            if (enderChest != null) {
+                byte index = 0;
+                for (CompoundTag itemTag : enderChest) {
+                    result.getEnderChest().put(itemTag.getByte("Slot", index), resolvers.readItem(itemTag));
+                    index++;
+                }
+            }
+
+            // Parse the stats
+            if (player.contains("PlayerLevel")) {
+                result.setExperienceLevel(player.getInt("PlayerLevel"));
+                result.setExperienceProgress(player.getFloat("PlayerLevelProgress", 0F));
+            }
+            ListTag<CompoundTag, Map<String, Tag<?>>> attributes = player.getList("Attributes", CompoundTag.class, null);
+            if (attributes != null) {
+                for (CompoundTag attribute : attributes) {
+                    // Current is only saved when it's different on newer versions
+                    float current = attribute.getFloat("Current", attribute.getFloat("Base", 0F));
+                    switch (attribute.getString("Name", "")) {
+                        case "minecraft:health" -> result.setHealth(current);
+                        case "minecraft:player.hunger" -> result.setFoodLevel(Math.round(current));
+                        case "minecraft:player.saturation" -> result.setFoodSaturation(current);
+                        default -> {
+                        }
+                    }
+                }
+            }
+            return result;
         } catch (Exception e) {
             converter.logNonFatalException(e);
+            return null;
         }
     }
 

@@ -7,6 +7,7 @@ import com.hivemc.chunker.conversion.encoding.base.Converter;
 import com.hivemc.chunker.conversion.encoding.base.resolver.itemstack.ItemStackResolver;
 import com.hivemc.chunker.conversion.encoding.bedrock.base.resolver.BedrockResolvers;
 import com.hivemc.chunker.conversion.encoding.bedrock.base.resolver.identifier.BedrockBlockCompoundTag;
+import com.hivemc.chunker.conversion.encoding.bedrock.base.resolver.identifier.legacy.BedrockNumericItemResolver;
 import com.hivemc.chunker.conversion.intermediate.column.blockentity.BlockEntity;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.ChunkerBlockIdentifier;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.type.block.states.vanilla.VanillaBlockStates;
@@ -52,6 +53,8 @@ public class BedrockItemStackResolver extends ItemStackResolver<BedrockResolvers
             .put("minecraft:stone_slab3", "minecraft:double_stone_slab3")
             .put("minecraft:stone_slab4", "minecraft:double_stone_slab4")
             .build();
+
+    private volatile BedrockNumericItemResolver numericItemResolver;
 
     /**
      * Create a new bedrock item stack resolver.
@@ -796,10 +799,17 @@ public class BedrockItemStackResolver extends ItemStackResolver<BedrockResolvers
         return mapped;
     }
 
+    private BedrockNumericItemResolver getNumericItemResolver() {
+        // Only created when needed as most worlds don't have old items
+        if (numericItemResolver == null) numericItemResolver = new BedrockNumericItemResolver(resolvers.converter());
+        return numericItemResolver;
+    }
+
     @Override
     protected Optional<ChunkerItemStack> createPropertyHolder(CompoundTag input) {
         // First turn the NBT into an identifier
         Identifier identifier;
+        if (BedrockNumericItemResolver.isNumeric(input)) return getNumericItemResolver().to(input);
         CompoundTag blockCompound = input.getCompound("Block");
         if (blockCompound != null) {
             Optional<Identifier> blockIdentifier = resolvers.nbtBlockIdentifierResolver().to(new BedrockBlockCompoundTag(blockCompound, false));

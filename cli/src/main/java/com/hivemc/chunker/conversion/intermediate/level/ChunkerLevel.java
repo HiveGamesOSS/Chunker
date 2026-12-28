@@ -4,6 +4,7 @@ import com.hivemc.chunker.conversion.intermediate.level.map.ChunkerMap;
 import com.hivemc.chunker.nbt.tags.collection.CompoundTag;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,6 +14,7 @@ import java.util.Optional;
 public class ChunkerLevel {
     private ChunkerLevelSettings settings;
     private @Nullable ChunkerLevelPlayer player;
+    private final List<ChunkerLevelPlayer> otherPlayers = new ArrayList<>();
     private List<ChunkerMap> maps;
     private @Nullable CompoundTag originalLevelData;
     private List<ChunkerPortal> portals;
@@ -75,6 +77,15 @@ public class ChunkerLevel {
      */
     public void setPlayer(@Nullable ChunkerLevelPlayer player) {
         this.player = player;
+    }
+
+    /**
+     * Get the players in the world excluding the local player.
+     *
+     * @return a mutable list of the players, these always have a unique ID.
+     */
+    public List<ChunkerLevelPlayer> getOtherPlayers() {
+        return otherPlayers;
     }
 
     /**
@@ -164,6 +175,7 @@ public class ChunkerLevel {
         return "ChunkerLevel{" +
                 "settings=" + getSettings() +
                 ", player=" + getPlayer() +
+                ", otherPlayers=" + getOtherPlayers() +
                 ", maps=" + getMaps() +
                 ", originalLevelData=" + getOriginalLevelData() +
                 ", portals=" + getPortals() +

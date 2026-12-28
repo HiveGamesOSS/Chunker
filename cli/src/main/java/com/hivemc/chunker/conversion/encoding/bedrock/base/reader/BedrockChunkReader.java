@@ -72,6 +72,12 @@ public class BedrockChunkReader {
      * @param buffer  the palette data.
      */
     protected void readPalette(byte version, ByteBuffer buffer) {
+        // Versions 0 and 2-7 are numeric blocks used by early versions
+        if (version == 0 || (version >= 2 && version <= 7)) {
+            readNumericBlocks(buffer);
+            return;
+        }
+
         // Only version 8 is supported by this reader
         if (version != 8) {
             converter.logNonFatalException(new Exception("Unsupported chunk version " + version));
@@ -83,6 +89,25 @@ public class BedrockChunkReader {
 
         // Loop through each layer and read the palettes
         readLayers(buffer, layers);
+    }
+
+    /**
+     * Read the blocks from early versions, these are 4096 block IDs followed by 4 bits of data for each block.
+     *
+     * @param buffer the chunk data (after the version).
+     */
+    protected void readNumericBlocks(ByteBuffer buffer) {
+        if (buffer.remaining() < 4096 + 2048) {
+            converter.logNonFatalException(new Exception("Numeric chunk is too small " + buffer.remaining()));
+            return;
+        }
+        int start = buffer.position();
+        WriteablePalette<ChunkerBlockIdentifier> palette = new ShortBasedPalette<>(16, 16);
+        for (int i = 0; i < 4096; i++) {
+            int data = (buffer.get(start + 4096 + (i >> 1)) >> ((i & 1) << 2)) & 0xF;
+            palette.set(i >> 8, i & 0xF, (i >> 4) & 0xF, resolvers.readNumericBlock(buffer.get(start + i) & 0xFF, data));
+        }
+        chunk.setPalette(palette);
     }
 
     /**

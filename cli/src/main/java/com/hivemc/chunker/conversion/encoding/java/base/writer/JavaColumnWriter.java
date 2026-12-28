@@ -12,6 +12,7 @@ import com.hivemc.chunker.conversion.intermediate.column.chunk.ChunkerChunk;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.ChunkerBlockIdentifier;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.type.block.ChunkerVanillaBlockType;
 import com.hivemc.chunker.conversion.intermediate.column.entity.Entity;
+import com.hivemc.chunker.conversion.intermediate.column.entity.type.ChunkerVanillaEntityType;
 import com.hivemc.chunker.conversion.intermediate.column.heightmap.JavaLegacyHeightMap;
 import com.hivemc.chunker.conversion.intermediate.level.ChunkerLevel;
 import com.hivemc.chunker.conversion.intermediate.level.ChunkerPortal;
@@ -350,6 +351,12 @@ public class JavaColumnWriter implements ColumnWriter {
             // Apply replacement if needed
             if (replacement != entity) {
                 entities.set(i, replacement);
+            }
+
+            // Java destroys wither skulls which are over 30 blocks above the build limit, so keep them just below that
+            if (replacement.getEntityType() == ChunkerVanillaEntityType.WITHER_SKULL || replacement.getEntityType() == ChunkerVanillaEntityType.WITHER_SKULL_DANGEROUS) {
+                boolean tall = dimension.equals(Dimension.OVERWORLD) && resolvers.dataVersion().getVersion().isGreaterThanOrEqual(1, 18, 0);
+                replacement.setPositionY(Math.min(replacement.getPositionY(), tall ? 349 : 285));
             }
         }
 

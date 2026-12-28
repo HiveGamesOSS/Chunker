@@ -1195,7 +1195,7 @@ public class JavaComponentItemStackResolver extends ItemStackResolver<JavaResolv
             return Optional.of(output);
         } else if (input.getIdentifier() instanceof ChunkerBlockIdentifier chunkerBlockIdentifier) {
             // Turn it into a block identifier
-            Optional<Identifier> blockIdentifier = resolvers.writeBlockIdentifier(chunkerBlockIdentifier, false);
+            Optional<Identifier> blockIdentifier = resolvers.writeBlockIdentifier(JavaItemStackResolver.getItemBlock(chunkerBlockIdentifier), false);
             if (blockIdentifier.isEmpty()) return Optional.empty(); // Not possible to create the stack
 
             // Just write the id

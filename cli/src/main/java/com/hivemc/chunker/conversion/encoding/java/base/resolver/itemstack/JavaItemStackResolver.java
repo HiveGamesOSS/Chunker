@@ -7,6 +7,8 @@ import com.hivemc.chunker.conversion.encoding.base.resolver.itemstack.ItemStackR
 import com.hivemc.chunker.conversion.encoding.java.base.resolver.JavaResolvers;
 import com.hivemc.chunker.conversion.intermediate.column.blockentity.BlockEntity;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.ChunkerBlockIdentifier;
+import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.type.block.ChunkerVanillaBlockType;
+import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.type.block.ChunkerBlockType;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.type.block.states.vanilla.VanillaBlockStates;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.type.item.ChunkerVanillaItemType;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.itemstack.ChunkerItemDisplay;
@@ -57,6 +59,25 @@ import java.util.stream.IntStream;
  * Resolver for converting Java NBT to the Chunker ItemStack and resolving all the properties of the item.
  */
 public class JavaItemStackResolver extends ItemStackResolver<JavaResolvers, CompoundTag> {
+    // Wall torches only exist as blocks, so items need to use the standing torch
+    private static final Map<ChunkerBlockType, ChunkerVanillaBlockType> WALL_TORCH_ITEMS = Map.of(
+            ChunkerVanillaBlockType.WALL_TORCH, ChunkerVanillaBlockType.TORCH,
+            ChunkerVanillaBlockType.REDSTONE_WALL_TORCH, ChunkerVanillaBlockType.REDSTONE_TORCH,
+            ChunkerVanillaBlockType.SOUL_WALL_TORCH, ChunkerVanillaBlockType.SOUL_TORCH,
+            ChunkerVanillaBlockType.COPPER_WALL_TORCH, ChunkerVanillaBlockType.COPPER_TORCH
+    );
+
+    /**
+     * Get the block which should be used when writing a block as an item.
+     *
+     * @param block the input block.
+     * @return the same block unless the block has no item, where the equivalent with an item is returned.
+     */
+    static ChunkerBlockIdentifier getItemBlock(ChunkerBlockIdentifier block) {
+        ChunkerVanillaBlockType type = WALL_TORCH_ITEMS.get(block.getType());
+        return type == null ? block : new ChunkerBlockIdentifier(type);
+    }
+
     /**
      * Create a new java item stack resolver.
      *
@@ -1043,7 +1064,7 @@ public class JavaItemStackResolver extends ItemStackResolver<JavaResolvers, Comp
             return Optional.of(output);
         } else if (input.getIdentifier() instanceof ChunkerBlockIdentifier chunkerBlockIdentifier) {
             // Turn it into a block identifier
-            Optional<Identifier> blockIdentifier = resolvers.writeBlockIdentifier(chunkerBlockIdentifier, false);
+            Optional<Identifier> blockIdentifier = resolvers.writeBlockIdentifier(getItemBlock(chunkerBlockIdentifier), false);
             if (blockIdentifier.isEmpty()) return Optional.empty(); // Cannot resolve item stack
 
             // Just write the id

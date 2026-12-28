@@ -14,7 +14,10 @@ import com.hivemc.chunker.conversion.intermediate.column.biome.layout.ChunkerPal
 import com.hivemc.chunker.conversion.intermediate.column.blockentity.BlockEntity;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.ChunkCoordPair;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.ChunkerChunk;
+import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.ChunkerBlockIdentifier;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.palette.Palette;
+import com.hivemc.chunker.conversion.intermediate.column.chunk.palette.ShortBasedPalette;
+import com.hivemc.chunker.conversion.intermediate.column.chunk.palette.WriteablePalette;
 import com.hivemc.chunker.conversion.intermediate.column.entity.Entity;
 import com.hivemc.chunker.conversion.intermediate.column.heightmap.BedrockHeightMap;
 import com.hivemc.chunker.conversion.intermediate.column.heightmap.HeightMap;
@@ -39,6 +42,10 @@ import java.util.Optional;
  * A reader for Bedrock columns.
  */
 public class BedrockColumnReader implements ColumnReader {
+    private static final int LEGACY_TERRAIN_BLOCKS = 16 * 16 * 128;
+    // Blocks, data, sky light, block light, height map
+    private static final int LEGACY_TERRAIN_BIOMES = LEGACY_TERRAIN_BLOCKS + (LEGACY_TERRAIN_BLOCKS / 2) * 3 + 256;
+
     protected final BedrockResolvers resolvers;
     protected final Converter converter;
     protected final Dimension dimension;
@@ -105,6 +112,16 @@ public class BedrockColumnReader implements ColumnReader {
                 }
                 if (converter.shouldProcessBiomes()) {
                     column.setBiomes(readBiomesColumn(buffer));
+                }
+            } else {
+                // Early versions stored the biomes with the terrain (4 bytes each, with the first being the biome)
+                value = database.get(LevelDBKey.key(dimension, column.getPosition(), LevelDBChunkType.LEGACY_TERRAIN));
+                if (value != null && value.length >= LEGACY_TERRAIN_BIOMES + 1024 && converter.shouldProcessBiomes()) {
+                    ByteBuffer biomes = ByteBuffer.allocate(256);
+                    for (int i = 0; i < 256; i++) {
+                        biomes.put(i, value[LEGACY_TERRAIN_BIOMES + (i << 2)]);
+                    }
+                    column.setBiomes(readBiomesColumn(biomes));
                 }
             }
 
@@ -292,12 +309,51 @@ public class BedrockColumnReader implements ColumnReader {
                     .then(chunk));
         }
 
+        // Use the terrain from the earliest versions if the column was never updated
+        if (tasks.isEmpty()) {
+            byte[] value = database.get(LevelDBKey.key(dimension, column.getPosition(), LevelDBChunkType.LEGACY_TERRAIN));
+            if (value != null) readLegacyTerrain(column, value);
+            return;
+        }
+
         // Set the chunks on the column when they're done
         Task.join(tasks).thenConsume("Adding chunks to column", TaskWeight.LOW, (chunks) -> {
             for (ChunkerChunk chunk : chunks) {
                 column.getChunks().put(chunk.getY(), chunk);
             }
         });
+    }
+
+    /**
+     * Read the terrain used by the earliest versions, all the blocks are in a single 128 block high value.
+     *
+     * @param column the column being read.
+     * @param value  the legacy terrain.
+     */
+    protected void readLegacyTerrain(ChunkerColumn column, byte[] value) {
+        if (value.length < LEGACY_TERRAIN_BLOCKS + LEGACY_TERRAIN_BLOCKS / 2) {
+            converter.logNonFatalException(new Exception("Legacy terrain is too small " + value.length));
+            return;
+        }
+        for (int chunkY = 0; chunkY < 8; chunkY++) {
+            WriteablePalette<ChunkerBlockIdentifier> palette = new ShortBasedPalette<>(16, 16);
+            boolean empty = true;
+            for (int x = 0; x < 16; x++) {
+                for (int z = 0; z < 16; z++) {
+                    for (int y = 0; y < 16; y++) {
+                        int index = x << 11 | z << 7 | chunkY << 4 | y;
+                        int id = value[index] & 0xFF;
+                        int data = (value[LEGACY_TERRAIN_BLOCKS + (index >> 1)] >> ((index & 1) << 2)) & 0xF;
+                        palette.set(x, y, z, resolvers.readNumericBlock(id, data));
+                        empty &= id == 0;
+                    }
+                }
+            }
+            if (empty) continue;
+            ChunkerChunk chunk = new ChunkerChunk((byte) chunkY);
+            chunk.setPalette(palette);
+            column.getChunks().put(chunk.getY(), chunk);
+        }
     }
 
     /**

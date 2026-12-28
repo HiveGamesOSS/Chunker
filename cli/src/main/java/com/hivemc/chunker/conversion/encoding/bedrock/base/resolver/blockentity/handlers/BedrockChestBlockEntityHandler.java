@@ -17,6 +17,8 @@ import com.hivemc.chunker.conversion.intermediate.column.chunk.itemstack.Chunker
 import com.hivemc.chunker.nbt.tags.collection.CompoundTag;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -82,6 +84,11 @@ public class BedrockChestBlockEntityHandler extends BlockEntityHandler<BedrockRe
                 chestType = ChestType.SINGLE;
             }
 
+            // Java always shows the right chest at the top, so swap the contents if the left chest is the lead
+            if (chestType != ChestType.SINGLE) {
+                swapContentsIfLeftLead(column, blockIdentifier, chestType, bedrockChestBlockEntity);
+            }
+
             // Only update if the block identifier isn't air
             if (!blockIdentifier.isAir()) {
                 column.setBlock(x, y, z, blockIdentifier.copyWith(VanillaBlockStates.CHEST_TYPE, chestType));
@@ -105,6 +112,50 @@ public class BedrockChestBlockEntityHandler extends BlockEntityHandler<BedrockRe
             return bedrockChestBlockEntity.toChunker();
         }
         return blockEntity;
+    }
+
+    /**
+     * Swap the contents of a double chest if the left chest is the lead (top), as the intermediate format uses the right.
+     *
+     * @param column          the column holding the chest.
+     * @param blockIdentifier the block of the chest.
+     * @param chestType       the side of the chest.
+     * @param chest           the chest being updated.
+     */
+    private static void swapContentsIfLeftLead(ChunkerColumn column, ChunkerBlockIdentifier blockIdentifier, ChestType chestType, BedrockChestBlockEntity chest) {
+        int pairX = Objects.requireNonNull(chest.getPairX());
+        int pairZ = Objects.requireNonNull(chest.getPairZ());
+
+        // Large chests can't cross chunks in Bedrock, so the pair should always be in the same column
+        if (chest.getX() >> 4 != pairX >> 4 || chest.getZ() >> 4 != pairZ >> 4) return;
+
+        // The pair is no longer a Bedrock chest once it has been updated, this ensures contents are only swapped once
+        if (!(column.getBlockEntity(pairX, chest.getY(), pairZ) instanceof BedrockChestBlockEntity pair)) return;
+
+        // Ensure the pair also considers this chest as the other half
+        if (!Objects.equals(pair.getPairX(), chest.getX()) || !Objects.equals(pair.getPairZ(), chest.getZ())) return;
+        ChunkerBlockIdentifier pairIdentifier = column.getBlock(pairX, chest.getY(), pairZ);
+        if (pairIdentifier.getType() != blockIdentifier.getType()
+                || pairIdentifier.getState(VanillaBlockStates.FACING_HORIZONTAL) != blockIdentifier.getState(VanillaBlockStates.FACING_HORIZONTAL)) {
+            return;
+        }
+
+        // Check that it's the left which is the lead
+        BedrockChestBlockEntity left = chestType == ChestType.LEFT ? chest : pair;
+        BedrockChestBlockEntity right = chestType == ChestType.LEFT ? pair : chest;
+        if (!left.isLead() || right.isLead()) return;
+
+        // Swap the items
+        Map<Byte, ChunkerItemStack> leftItems = new HashMap<>(left.getItems());
+        left.getItems().clear();
+        left.getItems().putAll(right.getItems());
+        right.getItems().clear();
+        right.getItems().putAll(leftItems);
+
+        // Swap the loot tables
+        var leftLootTable = left.getLootTable();
+        left.setLootTable(right.getLootTable());
+        right.setLootTable(leftLootTable);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.hivemc.chunker.conversion.encoding.base;
 
+import java.util.UUID;
 import com.google.common.base.CaseFormat;
 import com.hivemc.chunker.conversion.intermediate.column.biome.ChunkerBiome;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.ChunkCoordPair;
@@ -119,6 +120,16 @@ public interface Converter {
      * @return true if copying is allowed.
      */
     boolean shouldAllowNBTCopying();
+
+    /**
+     * Get the UUID to use in the output for a player, used to keep ownership of tamed entities.
+     *
+     * @param uniqueId the unique ID of the player in the input world.
+     * @return the UUID to use in the output or empty if it is not known.
+     */
+    default Optional<UUID> getPlayerUUID(long uniqueId) {
+        return Optional.empty();
+    }
 
     /**
      * Whether custom identifiers should be processed.

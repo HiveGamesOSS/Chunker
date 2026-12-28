@@ -39,6 +39,15 @@ public interface BedrockResolvers {
     ChunkerBlockIdentifier readBlock(BedrockBlockCompoundTag input);
 
     /**
+     * Read a block from the numeric ID and data used by early versions.
+     *
+     * @param id   the block ID (0-255).
+     * @param data the data value (0-15).
+     * @return the read block or an air block if it failed.
+     */
+    ChunkerBlockIdentifier readNumericBlock(int id, int data);
+
+    /**
      * Read a block from an identifier.
      *
      * @param input the identifier.

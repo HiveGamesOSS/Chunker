@@ -8,6 +8,7 @@ import com.hivemc.chunker.conversion.encoding.java.JavaDataVersion;
 import com.hivemc.chunker.conversion.encoding.java.base.JavaReaderWriter;
 import com.hivemc.chunker.conversion.encoding.java.base.reader.JavaLevelReader;
 import com.hivemc.chunker.conversion.encoding.java.base.resolver.JavaResolvers;
+import com.hivemc.chunker.conversion.encoding.java.base.resolver.entity.handlers.JavaVanillaEntityHandler;
 import com.hivemc.chunker.conversion.handlers.pretransform.manager.PreTransformManager;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.itemstack.ChunkerItemStack;
 import com.hivemc.chunker.conversion.intermediate.level.ChunkerGeneratorType;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * A writer for Java levels.
@@ -339,9 +341,24 @@ public class JavaLevelWriter implements LevelWriter, JavaReaderWriter {
 
         // Write player data
         try {
-            writePlayer(chunkerLevel, data, chunkerLevel.getPlayer());
+            ChunkerLevelPlayer localPlayer = chunkerLevel.getPlayer();
+            if (localPlayer != null && localPlayer.getUniqueId() != null && converter.getPlayerUUID(localPlayer.getUniqueId()).isPresent()) {
+                // The UUID is known, so whoever opens the world should use the data for their own account
+                writePlayerFile(chunkerLevel, localPlayer);
+            } else {
+                writePlayer(chunkerLevel, data, localPlayer);
+            }
         } catch (Exception e) {
             converter.logNonFatalException(e);
+        }
+
+        // Write the other players
+        for (ChunkerLevelPlayer player : chunkerLevel.getOtherPlayers()) {
+            try {
+                writePlayerFile(chunkerLevel, player);
+            } catch (Exception e) {
+                converter.logNonFatalException(e);
+            }
         }
 
         // Write extra settings
@@ -351,6 +368,23 @@ public class JavaLevelWriter implements LevelWriter, JavaReaderWriter {
         CompoundTag root = new CompoundTag(1);
         root.put("Data", data);
         Tag.writeGZipJavaNBT(new File(outputFolder, "level.dat"), root);
+    }
+
+    /**
+     * Write a player to their own file, a placeholder UUID is used when the Java Edition UUID isn't known.
+     *
+     * @param chunkerLevel the chunker level.
+     * @param player       the player being written, the unique ID has to be present.
+     * @throws Exception if it failed to write the player.
+     */
+    protected void writePlayerFile(ChunkerLevel chunkerLevel, ChunkerLevelPlayer player) throws Exception {
+        CompoundTag holder = new CompoundTag(1);
+        writePlayer(chunkerLevel, holder, player);
+
+        File directory = resolvers.javaLevelDirectoryResolver().getPlayersDataDirectory();
+        directory.mkdirs();
+        UUID uuid = JavaVanillaEntityHandler.getOwnerUUID(resolvers, player.getUniqueId());
+        Tag.writeGZipJavaNBT(new File(directory, uuid + ".dat"), holder.getCompound("Player"));
     }
 
     /**
@@ -440,6 +474,27 @@ public class JavaLevelWriter implements LevelWriter, JavaReaderWriter {
             }
             playerTag.put("equipment", equipment);
         }
+
+        // Write the ender chest
+        ListTag<CompoundTag, Map<String, Tag<?>>> enderItems = new ListTag<>(TagType.COMPOUND, player.getEnderChest().size());
+        for (Byte2ObjectMap.Entry<ChunkerItemStack> tag : player.getEnderChest().byte2ObjectEntrySet()) {
+            // Don't write air to inventories
+            if (tag.getValue().getIdentifier().isAir()) continue;
+
+            // Write the item with slot
+            Optional<CompoundTag> item = resolvers.writeItem(tag.getValue());
+            if (item.isEmpty()) continue;
+            item.get().put("Slot", tag.getByteKey());
+            enderItems.add(item.get());
+        }
+        if (enderItems.size() > 0) playerTag.put("EnderItems", enderItems);
+
+        // Write the stats
+        if (player.getHealth() != null) playerTag.put("Health", (float) player.getHealth());
+        if (player.getFoodLevel() != null) playerTag.put("foodLevel", (int) player.getFoodLevel());
+        if (player.getFoodSaturation() != null) playerTag.put("foodSaturationLevel", (float) player.getFoodSaturation());
+        if (player.getExperienceLevel() != null) playerTag.put("XpLevel", (int) player.getExperienceLevel());
+        if (player.getExperienceProgress() != null) playerTag.put("XpP", (float) player.getExperienceProgress());
     }
 
     /**

@@ -91,6 +91,7 @@ public class WorldConverter implements Converter {
     private boolean processLighting = true;
     private boolean processColumnPreTransform = true;
     private boolean allowNBTCopying = false;
+    private Map<Long, UUID> playerUUIDs = Map.of();
     private boolean discardEmptyChunks = false;
     private boolean preventYBiomeBlending = false;
     private boolean customIdentifiers = true;
@@ -422,6 +423,20 @@ public class WorldConverter implements Converter {
     @Override
     public boolean shouldAllowNBTCopying() {
         return allowNBTCopying;
+    }
+
+    /**
+     * Set the UUIDs to use in the output for players.
+     *
+     * @param playerUUIDs the UUID for each unique ID of a player in the input world.
+     */
+    public void setPlayerUUIDs(Map<Long, UUID> playerUUIDs) {
+        this.playerUUIDs = Map.copyOf(playerUUIDs);
+    }
+
+    @Override
+    public Optional<UUID> getPlayerUUID(long uniqueId) {
+        return Optional.ofNullable(playerUUIDs.get(uniqueId));
     }
 
     @Override

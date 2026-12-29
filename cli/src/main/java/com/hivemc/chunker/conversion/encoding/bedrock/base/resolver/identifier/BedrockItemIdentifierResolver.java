@@ -7,6 +7,8 @@ import com.hivemc.chunker.conversion.encoding.base.resolver.identifier.ChunkerIt
 import com.hivemc.chunker.conversion.encoding.base.resolver.identifier.ItemMapping;
 import com.hivemc.chunker.conversion.encoding.bedrock.base.resolver.itemstack.BedrockPotionIDResolver;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.type.block.ChunkerVanillaBlockType;
+import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.type.block.states.vanilla.VanillaBlockStates;
+import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.type.block.states.vanilla.types.Bool;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.identifier.type.item.ChunkerVanillaItemType;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.itemstack.ChunkerItemProperty;
 import com.hivemc.chunker.conversion.intermediate.column.chunk.itemstack.horn.ChunkerHornInstrument;
@@ -35,6 +37,10 @@ public class BedrockItemIdentifierResolver extends ChunkerItemIdentifierResolver
 
     @Override
     public void registerMappings(Version version) {
+        // Bedrock item stacks can carry a wall facing, but only standing torches have item forms.
+        registerDuplicateOutput(ItemMapping.of("minecraft:torch", ChunkerVanillaBlockType.TORCH));
+        registerDuplicateOutput(ItemMapping.of("minecraft:redstone_torch", ChunkerVanillaBlockType.REDSTONE_TORCH, VanillaBlockStates.LIT, Bool.TRUE));
+
         register(ItemMapping.of("minecraft:bucket", ChunkerVanillaItemType.BUCKET));
         register(ItemMapping.of("minecraft:redstone", ChunkerVanillaItemType.REDSTONE));
         register(ItemMapping.of("minecraft:minecart", ChunkerVanillaItemType.MINECART));
@@ -594,6 +600,7 @@ public class BedrockItemIdentifierResolver extends ChunkerItemIdentifierResolver
 
         // R16
         if (version.isGreaterThanOrEqual(1, 16, 0)) {
+            registerDuplicateOutput(ItemMapping.of("minecraft:soul_torch", ChunkerVanillaBlockType.SOUL_TORCH));
             register(ItemMapping.of("minecraft:netherite_scrap", ChunkerVanillaItemType.NETHERITE_SCRAP));
             register(ItemMapping.of("minecraft:warped_fungus_on_a_stick", ChunkerVanillaItemType.WARPED_FUNGUS_ON_A_STICK));
             register(ItemMapping.of("minecraft:netherite_ingot", ChunkerVanillaItemType.NETHERITE_INGOT));
@@ -1178,6 +1185,8 @@ public class BedrockItemIdentifierResolver extends ChunkerItemIdentifierResolver
 
         // R21U11
         if (version.isGreaterThanOrEqual(1, 21, 110)) {
+            registerDuplicateOutput(ItemMapping.of("minecraft:copper_torch", ChunkerVanillaBlockType.COPPER_TORCH));
+
             // New copper armor
             register(ItemMapping.of("minecraft:copper_horse_armor", ChunkerVanillaItemType.COPPER_HORSE_ARMOR));
         }

@@ -40,13 +40,12 @@ public class BedrockStairShapePreTransformHandler implements BlockPreTransformHa
         // Check if there is a target in the facing direction and the half value matches
         // Based on vanilla Java logic
         if (canConnect(blockIdentifier, relative)) {
-            // Opposite face
             FacingDirectionHorizontal relativeFacing = relative.getState(VanillaBlockStates.FACING_HORIZONTAL);
-            Direction relativeDirection = Objects.requireNonNull(relativeFacing).asDirection();
+            Direction side = Objects.requireNonNull(relativeFacing).asDirection().getOpposite();
 
-            // Fetch the relative opposite
-            ChunkerBlockIdentifier relativeOpposite = getRelative(column, neighbours, x, y, z, relativeDirection);
-            if (facingDirection.isAdjacent(relativeFacing) && canTakeShape(relative, relativeOpposite)) {
+            // An outer corner is blocked by a continuation of the current stair opposite the turn.
+            ChunkerBlockIdentifier neighbour = getRelative(column, neighbours, x, y, z, side);
+            if (facingDirection.isAdjacent(relativeFacing) && canTakeShape(blockIdentifier, neighbour)) {
                 StairShape stairShape = relativeFacing.equals(facingDirection.rotateAntiClockwise()) ? StairShape.OUTER_LEFT : StairShape.OUTER_RIGHT;
                 return blockIdentifier.copyWith(VanillaBlockStates.STAIR_SHAPE, stairShape);
             }
@@ -65,11 +64,11 @@ public class BedrockStairShapePreTransformHandler implements BlockPreTransformHa
         // Check if there is a target in the facing direction and the half value matches
         if (canConnect(blockIdentifier, oppositeRelative)) {
             FacingDirectionHorizontal relativeFacing = oppositeRelative.getState(VanillaBlockStates.FACING_HORIZONTAL);
-            Direction relativeDirectionOpposite = Objects.requireNonNull(relativeFacing).asDirection().getOpposite();
+            Direction side = Objects.requireNonNull(relativeFacing).asDirection();
 
-            // Fetch the relative opposite
-            ChunkerBlockIdentifier relativeOpposite = getRelative(column, neighbours, x, y, z, relativeDirectionOpposite);
-            if (facingDirection.isAdjacent(relativeFacing) && canTakeShape(oppositeRelative, relativeOpposite)) {
+            // For an inner corner the continuation is on the side of the turn.
+            ChunkerBlockIdentifier neighbour = getRelative(column, neighbours, x, y, z, side);
+            if (facingDirection.isAdjacent(relativeFacing) && canTakeShape(blockIdentifier, neighbour)) {
                 StairShape stairShape = relativeFacing.equals(facingDirection.rotateAntiClockwise()) ? StairShape.INNER_LEFT : StairShape.INNER_RIGHT;
                 return blockIdentifier.copyWith(VanillaBlockStates.STAIR_SHAPE, stairShape);
             }

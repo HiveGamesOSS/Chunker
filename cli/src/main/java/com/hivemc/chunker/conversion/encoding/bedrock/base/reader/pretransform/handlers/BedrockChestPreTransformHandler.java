@@ -41,13 +41,17 @@ public class BedrockChestPreTransformHandler implements BlockPreTransformHandler
 
         // Check right
         ChunkerBlockIdentifier right = getRelative(column, neighbours, x, y, z, facingDirection.rotateAntiClockwise().asDirection());
-        if (right.getState(VanillaBlockStates.CHEST_TYPE) == ChestType.LEFT) {
+        if (right.getType() == blockIdentifier.getType()
+                && right.getState(VanillaBlockStates.FACING_HORIZONTAL) == facingDirection
+                && right.getState(VanillaBlockStates.CHEST_TYPE) == ChestType.LEFT) {
             return blockIdentifier.copyWith(VanillaBlockStates.CHEST_TYPE, ChestType.RIGHT);
         }
 
         // Check left
         ChunkerBlockIdentifier left = getRelative(column, neighbours, x, y, z, facingDirection.rotateClockwise().asDirection());
-        if (left.getState(VanillaBlockStates.CHEST_TYPE) == ChestType.RIGHT) {
+        if (left.getType() == blockIdentifier.getType()
+                && left.getState(VanillaBlockStates.FACING_HORIZONTAL) == facingDirection
+                && left.getState(VanillaBlockStates.CHEST_TYPE) == ChestType.RIGHT) {
             return blockIdentifier.copyWith(VanillaBlockStates.CHEST_TYPE, ChestType.LEFT);
         }
 

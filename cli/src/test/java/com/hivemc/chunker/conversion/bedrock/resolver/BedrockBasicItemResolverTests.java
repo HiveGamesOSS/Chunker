@@ -41,6 +41,7 @@ import it.unimi.dsi.fastutil.Pair;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.awt.*;
@@ -150,6 +151,26 @@ public class BedrockBasicItemResolverTests {
             })
             .build();
     public static final BedrockItemStackResolver RESOLVER = new BedrockItemStackResolver(resolvers);
+
+    @ParameterizedTest
+    @CsvSource({
+            "minecraft:torch, TORCH",
+            "minecraft:redstone_torch, REDSTONE_TORCH",
+            "minecraft:soul_torch, SOUL_TORCH",
+            "minecraft:copper_torch, COPPER_TORCH"
+    })
+    public void torchItemsIgnoreWallFacing(String name, ChunkerVanillaBlockType type) {
+        CompoundTag item = new CompoundTag();
+        item.put("Name", name);
+        item.put("Count", (byte) 3);
+        CompoundTag block = item.getOrCreateCompound("Block");
+        block.put("name", name);
+        block.getOrCreateCompound("states").put("torch_facing_direction", "east");
+
+        ChunkerItemStack stack = RESOLVER.to(item).orElseThrow();
+        assertEquals(type, stack.getIdentifier().getItemStackType());
+        assertEquals(name, RESOLVER.from(stack).orElseThrow().getString("Name"));
+    }
 
     @SuppressWarnings({"rawtypes"})
     public static Stream<Arguments> propertyTests() {

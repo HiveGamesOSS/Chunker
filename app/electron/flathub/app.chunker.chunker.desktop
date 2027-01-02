@@ -3,4 +3,4 @@ Name=Chunker
 Exec=app.chunker.chunker
 Icon=app.chunker.chunker
 Type=Application
-Categories=Utility
+Categories=Game;GameTool
